@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "book": "Example Book",
+  "terms": [
+    {
+      "id": "term_001",
+      "src_canonical": "灰の都",
+      "src_aliases": ["灰都"],
+      "en_canonical": "Ashen Capital",
+      "en_acceptable": ["the Ashen Capital"],
+      "tr_canonical": "Kül Başkenti",
+      "tr_acceptable": ["Kül Başkent"],
+      "enforce_exact": true,
+      "case_sensitive": false,
+      "forbidden_translations": ["Gray City", "Ash Town"]
+    },
+    {
+      "id": "term_002",
+      "src_canonical": "Covenant Seal",
+      "src_aliases": ["契約印"],
+      "en_canonical": "Covenant Seal",
+      "en_acceptable": ["covenant seal"],
+      "tr_canonical": "Ahit Mührü",
+      "tr_acceptable": ["ahit mührü"],
+      "enforce_exact": true,
+      "case_sensitive": false,
+      "forbidden_translations": ["Contract Stamp"],
+      "ateji_rule": {
+        "trigger_reading": "しるし",
+        "note": "Preserve authorial ateji nuance when read as 'mark/sign' in Japanese editions."
+      }
+    }
+  ]
+}

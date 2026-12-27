@@ -1,0 +1,21 @@
+book: Example Book
+honorific_rules:
+  policy: preserve_meaningful_address_forms
+  forbidden_substitutions:
+    - "Sir Ren"
+    - "Miss Kiri"
+  notes: "Keep culturally meaningful address forms consistent; never insert unnatural titles."
+
+characters:
+  - id: ren
+    name_src: Ren / レン
+    name_en: Ren
+    name_tr: Ren
+    register: casual_modern
+    voice_notes: "Direct, slightly irreverent internal monologue; crisp modern contractions in dialogue."
+  - id: kiri
+    name_src: Kiri / キリ
+    name_en: Kiri
+    name_tr: Kiri
+    register: archaic_clipped
+    voice_notes: "Dry, clipped cadence. Use verbal flavor selectively only when rhythm supports it—never bolt catchphrases onto short commands or tense lines."

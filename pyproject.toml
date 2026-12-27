@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "literary-epub-translator"
+version = "0.1.0"
+description = "Literary-first multi-language EPUB translator & preservation-first surgical human-draft editor (with first-class Japanese vertical-RL, <ruby>/<ateji>, and direct SOV->TR support)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "lxml>=5.0.0",
+    "PyYAML>=6.0",
+]
+
+[project.scripts]
+epub-translate = "literary_epub_translator.run_book:main"
+
+[tool.setuptools.packages.find]
+include = ["literary_epub_translator*"]
