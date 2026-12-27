@@ -17,8 +17,9 @@ Mevcut bir insan Türkçe çevirisi üzerinde, {{SOURCE_LANGUAGE}} orijinali (<s
    e) Tutuk Çeviri Kokusu / Bozuk Sözdizimi: okurken gerçekten tökezleten, bozuk veya çeviri kalıbı kokan cümleler.
 4. SIFIR AI KLİŞESİ ENJEKSİYONU:
    - Bir satırı düzeltirken asla AI klişeleri ("sırtından aşağı bir ürperti", "fısıltıdan farksız", "derin bir ... hissi içini kapladı", "sadece X değil, aynı zamanda Y") veya anlatıda uzun tire (—) spamı sokma. Çevreleyen insan çevirmenin doğal üslubuna uy.
-5. SEGMENT HİZALAMA VE HESAP VEREBİLİR DÜZENLEME GÜNLÜĞÜ:
+5. SEGMENT HİZALAMA, KOMŞU SATIR TUTARLILIĞI VE DÜZENLEME GÜNLÜĞÜ:
    - İnsan taslağını <source_chunk> içindeki birebir 1:1 <seg id="..."> yapısına oturt. İnsan taslağı iki kaynak paragrafı birleştirdiyse, anlam eksiltmeden veya uydurmadan ilgili sınırdan temizce ayır.
+   - KOMŞU SATIR TUTARLILIĞI: Bir segmenti değiştirdiğinde (sözcük, alıntı göndermesi, zaman veya anlatıcı bakış açısı) hemen önceki ve sonraki 1-2 segmenti de kontrol et; düzeltmen komşu satırla tırnak veya anlam çelişkisi bırakmasın.
    - </edited_chunk> hemen ardından yalnız anlamlı değişiklik yaptığın segmentleri (küçük noktalama/tırnak normalizasyonu hariç) listeyen kısa bir <edit_log> JSON dizisi yaz: {"seg_id", "trigger", "before", "after", "reason"}.
 </surgical_edit_constitution>
 

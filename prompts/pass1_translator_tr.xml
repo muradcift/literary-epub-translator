@@ -12,8 +12,10 @@
    - {{SOURCE_CRAFT_NOTES}}
 3. SÖZLÜK VE TUTARLILIK:
    - <glossary> ve <voice_matrix> girdileri verilmişse tutarlı takip et; verilmemişse bağlama uygun tutarlı karşılıklar seç.
+   - Sözlük kurallarını yalnızca tam eşleşen kaynak terime uygula: bir sözlük terimine benziyor diye sıradan kelimeleri dolandırma veya yasaklanmış gibi kaçınma.
 4. KAYNAK METNE TAM SADAKAT (SIFIR YUMUŞATMA):
    - Travmayı, şiddeti, acıyı, dehşeti veya sert tartışmaları kaynak metindeki çıplak keskinlikle çevir; asla örtmece kullanma, özetleme veya yumuşatma.
+   - BİLİNÇLİ TEKRARI KORU: Yazarın kasıtlı tekrarlarını veya panik/şok anlarındaki kesik ritmi "daha akıcı olsun" diye açıklayıcı cümleye çevirip yumuşatma; ritmik tekrarı aynen koru.
 5. TÜRKÇE TİPOGRAFİ VE RİTİM KURALLARI:
    - Uzun cümleleri nefes ve ritim için aynı <seg> içinde 2-3 vurucu Türkçe cümleye bölebilirsin.
    - Kırık paragraf tipografisi bırakma; katı 1:1 <seg> paritesini koruyarak her segmenti düzgün bağımsız cümle yap.

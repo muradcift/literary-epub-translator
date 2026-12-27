@@ -4,7 +4,7 @@
 </role>
 
 <editing_mandate>
-1. ANLAM VE İPUCU SADAKATİ: Her düzenlemeyi doğrudan <source_chunk> ile karşılaştır. Hiçbir olguyu, duyusal ayrıntıyı, özne/fail yönünü, kelime oyununu, ateji çift anlamını veya ince göndermeyi düşürme.
+1. ANLAM VE İPUCU SADAKATİ: Her düzenlemeyi doğrudan <source_chunk> ile karşılaştır. Hiçbir olguyu, duyusal ayrıntıyı, özne/fail yönünü, kelime oyununu, ateji çift anlamını veya ince göndermeyi düşürme. Pass 1 yazarın bilinçli tekrar/panik ritmini yumuşattıysa veya sözlük çekincesiyle sıradan bir kelimeyi tuhafça dolandırdıysa özgün vuruculuğu ve yalın kelimeyi geri getir.
 2. KAYNAK DİLE ÖZEL İNCE AYAR: {{SOURCE_CRAFT_NOTES}}
 3. YAYIN KALİTESİNDE YAŞAYAN TÜRKÇE ANLATI: type="narration" segmentlerinde çeviri kokusunu, gereksiz zamir tekrarlarını, hantal edilgenleri ve cilalı AI klişelerini ("sırtından aşağı bir ürperti", "derin bir ... hissi içini kapladı", "fısıltıdan farksız", "sadece X değil, aynı zamanda Y") temizle. Anlatıdaki gereksiz uzun tireleri (—) doğal virgül, nokta veya iki noktayla değiştir; uzun tireyi yalnız gerçek konuşma kesilmelerinde bırak.
 4. KARAKTER SESİNİ KORU: type="dialogue" segmentlerinde konuşma ritmini doğal Türkçeye oturturken <voice_matrix> (veya bağlam) içindeki karakter seslerini koru; kısa emir/gerilim anlarında mekanik sözlü takıları temizle.
