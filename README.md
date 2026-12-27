@@ -2,6 +2,16 @@
 
 Literary-first multi-language EPUB translator and preservation-first surgical editor (`--source-lang auto|ja|en|zh|ko|de|fr|es|ru|...` -> `--target-lang en|tr|...`) with lossless EPUB reconstruction.
 
+## Use with an AI Agent
+
+Paste this into any coding agent (Claude Code, Codex, OpenCode, Antigravity, Cursor) inside a working folder with your EPUB:
+
+```text
+Set up literary-epub-translator from https://github.com/muradcift/literary-epub-translator, read its AGENTS.md, and translate book.epub to Turkish.
+```
+
+*(For surgical editing over an existing human translation: `...read its AGENTS.md, and run a preservation-first surgical edit on human_ch03.txt against book.epub.`)*
+
 ## Why
 
 Most LLM book translators break EPUB structure, flatten character voices, or turn human prose into generic AI slop. `literary-epub-translator` fixes this with a lean, verifiable pipeline:
