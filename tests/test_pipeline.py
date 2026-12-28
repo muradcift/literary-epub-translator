@@ -385,11 +385,65 @@ def test_init_config_and_cli_commands() -> None:
         assert "--source-lang" in r_help.stdout and "--export-md" in r_help.stdout
 
 
+def test_cjk_target_ratios() -> None:
+    src = {"s": ("narration", "The little red boat went around the island and came back to the pier.")}
+    for lang, line in (
+        ("zh", "小红船绕过小岛之后回到了原来的码头。"),
+        ("ja", "小さな赤い船は島を回って元の桟橋に戻ってきた。"),
+        ("ko", "작고붉은배가섬을돌아원래의부두로돌아왔다."),
+    ):
+        for text, expected in ((line, None), (line[:2], "LOW_OMISSION"), (line * 6, "HIGH_EXPANSION")):
+            flags, _ = run_chapter_qa(src, {"s": text}, [], [], source_lang="en", target_lang=lang)
+            ratios = [f.code for f in flags if f.code.startswith("LENGTH_RATIO_")]
+            assert ratios == ([f"LENGTH_RATIO_{expected}"] if expected else []), (lang, ratios)
+    same = {"s": ("narration", "どこまでも広がる静かな海を赤い小さな船がゆっくりと進んでいく。")}
+    flags, _ = run_chapter_qa(same, {"s": same["s"][1]}, [], [], source_lang="ja", target_lang="ja")
+    assert not any(f.code.startswith("LENGTH_RATIO_") for f in flags)
+
+
+def test_quote_continuations() -> None:
+    def issues(*paragraphs: str) -> set:
+        src = {str(i): ("dialogue", "Hello") for i in range(len(paragraphs))}
+        tgt = dict(zip(src, paragraphs))
+        flags, _ = run_chapter_qa(src, tgt, [], [], source_lang="en")
+        return {(f.seg_id, f.code) for f in flags if "QUOTE" in f.code or f.code == "UNBALANCED_GUILLEMETS"}
+
+    for opening, closing in [('"', '"'), ("“", "”"), ("«", "»"), ("„", "“")]:
+        assert not issues(opening + "One", opening + "Two", opening + "Three" + closing)
+        assert issues(opening + "Missing")
+        assert issues(opening + "Missing", "Interruption", opening + "OK" + closing)
+    assert ("0", "UNBALANCED_CURLY_QUOTES") in issues("“Missing", '"Different"')
+    assert ("0", "UNBALANCED_STRAIGHT_QUOTES") in issues('"One', '"Two')
+
+
+def test_turkish_glossary_and_inline_tags() -> None:
+    src = {"s": ("narration", "light")}
+
+    def codes(target: str, **opts) -> set:
+        term = {"src_canonical": "light", "tr_canonical": "ışık", **opts}
+        flags, _ = run_chapter_qa(src, {"s": target}, [term], [], source_lang="en", target_lang="tr")
+        return {f.code for f in flags}
+
+    assert "GLOSSARY_MISS" not in codes("IŞIK")
+    assert "GLOSSARY_MISS" in codes("İŞİK")
+    assert "GLOSSARY_MISS" in codes("IŞIK", case_sensitive=True)
+    assert "GLOSSARY_MISS" not in codes("İZ", tr_acceptable=["iz"])
+    assert "GLOSSARY_MISS" not in codes("I\u0307Z", tr_acceptable=["iz"])
+    assert "GLOSSARY_MISS" in codes("IZ", tr_acceptable=["iz"])
+    assert "FORBIDDEN_TERM" not in codes("IŞIK", forbidden_translations=["işik"])
+    assert "FORBIDDEN_TERM" in codes("IŞIK", forbidden_translations=["ışık"])
+    for tag in ("em", "i", "span", "b", "strong"):
+        assert ("DISALLOWED_INLINE_TAG" in codes(f"<{tag}>ışık</{tag}>")) == (tag not in {"em", "i"})
+
+
 if __name__ == "__main__":
+    test_cjk_target_ratios()
+    test_quote_continuations()
+    test_turkish_glossary_and_inline_tags()
     test_ruby_ateji_and_em_dot()
     test_scoped_forbidden_term_and_slop()
     test_multi_script_qa_em_dash_and_bowdlerization()
     test_english_epub_auto_detect_to_turkish_and_resume()
     test_vertical_jp_epub_and_surgical_edit_en_tr()
     test_init_config_and_cli_commands()
-    print("ALL MULTI-LANGUAGE OSS TESTS PASSED (6/6)")
+    print("ALL MULTI-LANGUAGE OSS TESTS PASSED (9/9)")
