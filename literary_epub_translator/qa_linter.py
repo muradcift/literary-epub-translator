@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -25,6 +26,7 @@ import yaml
 from lxml import etree
 
 CJK_LANGS = {"ja", "zh", "ko"}
+TURKISH_I = str.maketrans("Iİ", "ıi")
 
 SOURCE_SCRIPT_LEAK_RE: Dict[str, re.Pattern[str]] = {
     "ja": re.compile(r"[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u300C\u300D\u300E\u300F]"),
@@ -116,7 +118,7 @@ RE_TR_EUPHEMISM = re.compile(
 )
 
 RE_REPEAT_LOOP = re.compile(r"(\b\w+(?:\s+\w+){0,3}\b)(?:\s+\1){3,}", re.IGNORECASE)
-ALLOWED_INLINE_TAGS = {"em", "i", "strong", "b", "span"}
+ALLOWED_INLINE_TAGS = {"em", "i"}
 
 SLOP_THRESHOLDS_EN_PER_1K = {
     "filler_of": 0.6,
@@ -209,15 +211,47 @@ def _term_source_key(term: dict) -> str:
     return term.get("src_canonical") or term.get("jp_canonical", "")
 
 
-def _term_present_in_source(term: dict, src_plain: str, is_cjk: bool) -> bool:
+def _term_matches(text: str, term: str, language: str, case_sensitive: bool = False, *, suffix: bool = False) -> bool:
+    flags = 0 if case_sensitive else re.IGNORECASE
+    if language == "tr" and not case_sensitive:
+        # IGNORECASE conflates all four forms of i. Map the two pairs before folding.
+        text = unicodedata.normalize("NFC", text).translate(TURKISH_I).casefold()
+        term = unicodedata.normalize("NFC", term).translate(TURKISH_I).casefold()
+        flags = 0
+    boundary = "" if suffix else r"\b"
+    return bool(re.search(rf"\b{re.escape(term)}{boundary}", text, flags))
+
+
+def _continued_dialogue(src_segs: Dict[str, Tuple[str, str]], tgt_segs: Dict[str, str]) -> Set[str]:
+    """Only forgive an open paragraph if an adjacent run using the same marks closes."""
+    pairs = {'"': '"', "“": "”", "«": "»", "„": "“"}
+    continued: Set[str] = set()
+    following = None
+    for seg_id in reversed(src_segs):
+        line = re.sub(r"<[^>]+>", "", tgt_segs.get(seg_id, "")).strip()
+        opening = line[:1]
+        if src_segs[seg_id][0] != "dialogue" or opening not in pairs:
+            following = None
+            continue
+        closing = pairs[opening]
+        if closing not in line[1:] and opening not in line[1:]:
+            if following == opening:
+                continued.add(seg_id)
+            else:
+                following = None
+        else:
+            following = opening if line.endswith(closing) else None
+    return continued
+
+
+def _term_present_in_source(term: dict, src_plain: str, source_lang: str) -> bool:
     keys = [k for k in [_term_source_key(term)] + list(term.get("src_aliases", [])) + list(term.get("jp_aliases", [])) if k]
     for k in keys:
-        if is_cjk:
+        if source_lang in CJK_LANGS:
             if k in src_plain:
                 return True
-        else:
-            if re.search(rf"\b{re.escape(k)}\b", src_plain, re.IGNORECASE):
-                return True
+        elif _term_matches(src_plain, k, source_lang):
+            return True
     return False
 
 
@@ -268,8 +302,14 @@ def run_chapter_qa(
     euphemism_re = RE_TR_EUPHEMISM if target_lang == "tr" else RE_EN_EUPHEMISM
     src_leak_re = SOURCE_SCRIPT_LEAK_RE.get(source_lang) if source_lang != target_lang else None
 
-    # Calibrate omission/expansion ratio for CJK (tgt_words / src_chars) vs space-delimited (tgt_words / src_words)
-    if is_cjk_src:
+    # Compare like units for CJK pairs. Reverse the existing words/character
+    # bounds when translating in the opposite direction.
+    is_cjk_tgt = target_lang in CJK_LANGS
+    if is_cjk_tgt and not is_cjk_src:
+        min_ratio = 1 / (0.78 if source_lang == "tr" else 0.85)
+        max_ratio = 1 / (0.16 if source_lang == "tr" else 0.25)
+        visceral_min_ratio = min_ratio
+    elif is_cjk_src and not is_cjk_tgt:
         min_ratio = 0.16 if target_lang == "tr" else 0.25
         max_ratio = 0.78 if target_lang == "tr" else 0.85
         visceral_min_ratio = 0.20 if target_lang == "tr" else 0.30
@@ -292,6 +332,7 @@ def run_chapter_qa(
         r"\b(" + "|".join(re.escape(h) for h in forbidden_honorifics) + r")\b"
     ) if forbidden_honorifics else None
 
+    continued = _continued_dialogue(src_segs, tgt_segs)
     for seg_id in src_ids:
         if seg_id not in tgt_segs:
             continue
@@ -329,16 +370,22 @@ def run_chapter_qa(
                 if token not in tgt_raw:
                     flags.append(QAFlag(seg_id, "CRITICAL", "MISSING_IMG_PLACEHOLDER", f"Missing inline asset token {token}"))
 
-        if tgt_plain.count('"') % 2 != 0:
+        opening = tgt_plain.lstrip()[:1] if seg_id in continued else ""
+        if tgt_plain.count('"') % 2 != 0 and opening != '"':
             flags.append(QAFlag(seg_id, "MAJOR", "UNBALANCED_STRAIGHT_QUOTES", "Odd count of ASCII double quotes."))
-        if tgt_plain.count("\u201c") != tgt_plain.count("\u201d"):
+        # German „…“ closes with the same mark that opens English “…” quotes.
+        if tgt_plain.count("“") != tgt_plain.count("”") + tgt_plain.count("„") and opening not in ("“", "„"):
             flags.append(QAFlag(seg_id, "MAJOR", "UNBALANCED_CURLY_QUOTES", "Mismatched curly quotes."))
-        if seg_type == "dialogue" and not tgt_plain.startswith(('"', "\u201c", "'", "\u2018", "«", "—", "–")):
+        if tgt_plain.count("«") != tgt_plain.count("»") and opening != "«":
+            flags.append(QAFlag(seg_id, "MAJOR", "UNBALANCED_GUILLEMETS", "Mismatched guillemets."))
+        if seg_type == "dialogue" and not tgt_plain.startswith(('"', "\u201c", "'", "\u2018", "«", "„", "—", "–")):
             flags.append(QAFlag(seg_id, "MINOR", "DIALOGUE_QUOTE_MISSING", "Dialogue seg does not start with quote."))
 
         src_len = len(re.sub(r"\s+", "", src_plain))
         src_units = src_len if is_cjk_src else len(src_plain.split())
         tgt_words = len(tgt_plain.split())
+        tgt_units = len(re.sub(r"\s+", "", tgt_plain)) if is_cjk_tgt else tgt_words
+        ratio = tgt_units / max(src_units, 1)
         total_tgt_words += tgt_words
         if seg_type == "narration":
             total_narration_words += tgt_words
@@ -346,34 +393,35 @@ def run_chapter_qa(
 
         min_unit_gate = 25 if is_cjk_src else 12
         if src_units >= min_unit_gate:
-            ratio = tgt_words / max(src_units, 1)
+            unit = "c" if is_cjk_tgt else "w"
             if ratio < min_ratio:
-                flags.append(QAFlag(seg_id, "MAJOR", "LENGTH_RATIO_LOW_OMISSION", f"ratio={ratio:.2f} ({tgt_words}w/{src_units}u)"))
+                flags.append(QAFlag(seg_id, "MAJOR", "LENGTH_RATIO_LOW_OMISSION", f"ratio={ratio:.2f} ({tgt_units}{unit}/{src_units}u)"))
             elif ratio > max_ratio:
-                flags.append(QAFlag(seg_id, "MINOR", "LENGTH_RATIO_HIGH_EXPANSION", f"ratio={ratio:.2f} ({tgt_words}w/{src_units}u)"))
+                flags.append(QAFlag(seg_id, "MINOR", "LENGTH_RATIO_HIGH_EXPANSION", f"ratio={ratio:.2f} ({tgt_units}{unit}/{src_units}u)"))
 
         if RE_VISCERAL_SRC.search(src_plain):
             if euphemism_re.search(tgt_plain):
                 flags.append(QAFlag(seg_id, "MAJOR", "BOWDLERIZATION_EUPHEMISM", "Visceral source rendered with euphemism."))
-            elif src_units >= (20 if is_cjk_src else 10) and (tgt_words / max(src_units, 1)) < visceral_min_ratio:
+            elif src_units >= (20 if is_cjk_src else 10) and ratio < visceral_min_ratio:
                 flags.append(QAFlag(seg_id, "MAJOR", "BOWDLERIZATION_TRUNCATION", "Visceral scene suspiciously compressed."))
 
         matched_spans: List[str] = []
         for term in sorted(glossary_terms, key=lambda t: len(_term_source_key(t)), reverse=True):
             src_key = _term_source_key(term)
-            present = _term_present_in_source(term, src_plain, is_cjk=is_cjk_src)
+            present = _term_present_in_source(term, src_plain, source_lang)
             if present:
                 if src_key and not any(src_key in prev for prev in matched_spans):
                     matched_spans.append(src_key)
                     if term.get("enforce_exact", True):
                         canon, accepted = _canonical_and_acceptable(term, target_lang)
-                        re_flags = 0 if term.get("case_sensitive", False) else re.IGNORECASE
-                        suffix_boundary = "" if target_lang == "tr" else r"\b"
-                        if canon and not any(re.search(rf"\b{re.escape(cand)}{suffix_boundary}", tgt_plain, re_flags) for cand in accepted):
+                        if canon and not any(
+                            _term_matches(tgt_plain, cand, target_lang, term.get("case_sensitive", False),
+                                          suffix=target_lang == "tr")
+                            for cand in accepted
+                        ):
                             flags.append(QAFlag(seg_id, "MAJOR", "GLOSSARY_MISS", f"{src_key} -> expected '{canon}'"))
                 for bad in term.get("forbidden_translations", []):
-                    re_flags = 0 if term.get("case_sensitive", False) else re.IGNORECASE
-                    if re.search(rf"\b{re.escape(bad)}\b", tgt_plain, re_flags):
+                    if _term_matches(tgt_plain, bad, target_lang, term.get("case_sensitive", False)):
                         flags.append(QAFlag(seg_id, "MAJOR", "FORBIDDEN_TERM", f"Forbidden rendering '{bad}' for '{src_key}'."))
 
         if honorific_re and (m := honorific_re.search(tgt_plain)):
